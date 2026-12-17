@@ -1,11 +1,14 @@
 package com.example.testaiconnect.presentation.screen
 
 import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
-import androidx.compose.material3.FilterChip
+import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -38,13 +41,13 @@ fun MainScreen(viewModel: BookingViewModel) {
         Text("Выберите питомца")
         Chips {
             state.pets.forEach { pet ->
-                FilterChip(state.selectedPet == pet, { viewModel.onSelectPet(pet) }, label = { Text(pet.name) })
+                ChipsBox(state.selectedPet == pet, { viewModel.onSelectPet(pet) }, pet.name)
             }
         }
 
         OutlinedTextField(
             value = state.text,
-            onValueChange = viewModel::onTextChanged,
+            onValueChange = {viewModel.onTextChanged(it)},
             modifier = Modifier.fillMaxWidth(),
             placeholder = { Text("Что хотите сделать?") },
         )
@@ -57,18 +60,14 @@ fun MainScreen(viewModel: BookingViewModel) {
         ) { Text("Подобрать услугу") }
 
         state.suggestedService?.let { service ->
-            Text("Результат подбора: ${service.name} · ${String.format(Locale.forLanguageTag("ru"), "%.1f", state.probability * 100)} %")
+            Text("Результат подбора: ${service.name} - ${"%.1f".format(state.probability * 100)} %")
             Button(onClick = {viewModel.onSelectSuggestedService()}) { Text("Подтвердить выбор") }
         }
 
         Text("Или выберите услугу вручную")
         Chips {
             state.services.forEach { service ->
-                FilterChip(
-                    state.selectedService == service,
-                    { viewModel.onSelectService(service) },
-                    label = { Text(service.name) }
-                )
+                ChipsBox(state.selectedService == service, { viewModel.onSelectService(service) }, service.name)
             }
         }
 
@@ -86,13 +85,7 @@ fun MainScreen(viewModel: BookingViewModel) {
             Text("Выберите врача")
             Chips {
                 state.doctors.forEach { doctor ->
-                    FilterChip(
-                        state.selectedDoctor == doctor,
-                        {
-                            viewModel.onSelectDoctor(doctor)
-                        },
-                        label = { Text("${doctor.name} · ${doctor.specialty}") }
-                    )
+                    ChipsBox(state.selectedDoctor == doctor, { viewModel.onSelectDoctor(doctor) }, "${doctor.name} · ${doctor.specialty}")
                 }
             }
         }
@@ -108,12 +101,11 @@ fun MainScreen(viewModel: BookingViewModel) {
                 modifier = Modifier.fillMaxWidth()
             )
             Chips {
+
                 state.slots.forEach { slot ->
-                    FilterChip(
-                        state.selectedSlot == slot,
-                        { viewModel.onSelectSlot(slot) },
-                        label = { Text(slot.time) }
-                    )
+
+
+                    ChipsBox(state.selectedSlot == slot, { viewModel.onSelectSlot(slot) }, slot.time)
                 }
             }
             Button(
@@ -130,10 +122,25 @@ fun MainScreen(viewModel: BookingViewModel) {
 }
 
 @Composable
+private fun ChipsBox(selected: Boolean, onClick: () -> Unit, text: String) {
+    val background = if (selected) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.secondary
+    val content = if (selected) MaterialTheme.colorScheme.onPrimary else MaterialTheme.colorScheme.onSecondary
+
+    Box(
+        modifier = Modifier
+            .background(background, RoundedCornerShape(Dimensions.Rounded.min))
+            .clickable(onClick = onClick)
+            .padding(Dimensions.Padding.min)
+    ) {
+        Text(text, color = content)
+    }
+}
+
+@Composable
 private fun Chips(content: @Composable RowScope.() -> Unit) {
     Row(
         modifier = Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()),
-        horizontalArrangement = Arrangement.spacedBy(8.dp),
+        horizontalArrangement = Arrangement.spacedBy(Dimensions.Rounded.min),
         content = content
     )
 }
