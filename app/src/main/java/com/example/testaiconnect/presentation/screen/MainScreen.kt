@@ -116,7 +116,7 @@ fun MainScreen(viewModel: BookingViewModel) {
         }
 
 
-        if (state.isLoading) Text("Загрузка…")
+        if (state.isLoading) Text("Загрузка")
         if (state.message.isNotBlank()) Text(state.message)
     }
 }

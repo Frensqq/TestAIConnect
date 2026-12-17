@@ -33,10 +33,10 @@ class BookingViewModel(private val useCase: BookingUseCase) : ViewModel() {
             _state = if (result != null && service != null) {
                 _state.copy(suggestedService = service, probability = result.second, message = "")
             } else {
-                _state.copy(suggestedService = null, message = "Подсказка не найдена. Выберите услугу вручную.")
+                _state.copy(suggestedService = null, message = "Подсказка не найдена.")
             }
         } catch (_: Exception) {
-            _state = _state.copy(suggestedService = null, message = "Модель недоступна. Выберите услугу вручную.")
+            _state = _state.copy(suggestedService = null, message = "Модель недоступна.")
         }
     }
 
@@ -70,7 +70,7 @@ class BookingViewModel(private val useCase: BookingUseCase) : ViewModel() {
                 slots = emptyList(),
                 selectedSlot = null,
                 isLoading = false,
-                message = if (result.data.items.isEmpty()) "Врачи для услуги не найдены." else ""
+                message = if (result.data.items.isEmpty()) "Врачи не найдены." else ""
             )
         } else {
             _state.copy(isLoading = false, message = errorMessage(result))
@@ -141,7 +141,7 @@ class BookingViewModel(private val useCase: BookingUseCase) : ViewModel() {
     private fun errorMessage(result: NetworkResult<*>): String = when (result) {
         is NetworkResult.Success -> ""
         is NetworkResult.Error -> result.errorResponse.message
-        is NetworkResult.ErrorSerialization -> result.message ?: "Ошибка ответа сервера"
+        is NetworkResult.ErrorSerialization -> result.message ?: "Ошибка ответа"
         NetworkResult.NoInternet -> "Нет подключения к интернету"
         NetworkResult.Timeout -> "Время ожидания сервера истекло"
     }

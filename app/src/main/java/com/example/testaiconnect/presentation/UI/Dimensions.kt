@@ -5,7 +5,7 @@ import androidx.compose.ui.unit.dp
 object Dimensions {
 
 
-    
+
     object Rounded{
 
         val min = 8.dp
