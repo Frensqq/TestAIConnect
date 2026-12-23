@@ -1,34 +1,51 @@
 package com.example.testaiconnect.presentation.screen
 
+import java.time.Instant
+import java.time.LocalDate
+import java.time.ZoneOffset
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
+import androidx.compose.material3.DatePicker
+import androidx.compose.material3.DatePickerDialog
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.testaiconnect.presentation.UI.Dimensions
 import com.example.testaiconnect.presentation.viewmodels.BookingViewModel
-import java.util.Locale
 
 @Composable
+@OptIn(ExperimentalMaterial3Api::class)
 fun MainScreen(viewModel: BookingViewModel) {
     val state = viewModel.state
+    var showDatePicker by remember { mutableStateOf(false) }
 
     LaunchedEffect(state.date, state.selectedDoctor) {
         if (state.selectedDoctor != null && state.date.length == 10) {
             viewModel.onLoadSlots()
         }
     }
+
+
 
     Column(
         modifier = Modifier
@@ -51,28 +68,50 @@ fun MainScreen(viewModel: BookingViewModel) {
             modifier = Modifier.fillMaxWidth(),
             placeholder = { Text("Что хотите сделать?") },
         )
-        Button(
-            onClick = {
-                viewModel.onClassify()
-            },
-            enabled = state.text.isNotBlank(),
-            modifier = Modifier.fillMaxWidth()
-        ) { Text("Подобрать услугу") }
 
-        state.suggestedService?.let { service ->
-            Text("Результат подбора: ${service.name} - ${"%.1f".format(state.probability * 100)} %")
-            Button(onClick = {viewModel.onSelectSuggestedService()}) { Text("Подтвердить выбор") }
+        if (state.suggestedServiceName != null){
+            Text("Подобранная услуга - ${state.suggestedServiceName}",
+                modifier = Modifier.fillMaxWidth(), textAlign = TextAlign.Center)
+            if (state.suggestedService == null) {
+                Text("Для записи нужен загруженный каталог услуг.")
+            }
         }
 
-        Text("Или выберите услугу вручную")
-        Chips {
-            state.services.forEach { service ->
-                ChipsBox(state.selectedService == service, { viewModel.onSelectService(service) }, service.name)
+
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.SpaceBetween
+        ) {
+            Button(onClick = {
+                state.suggestedService?.let(viewModel::onSelectService)
+                viewModel.onChangeAutoState(true)
+            }, enabled = state.suggestedService != null
+
+            ) {
+                Text("Подходит")
+            }
+
+            Button(onClick = {
+                viewModel.onChangeAutoState(!state.autoChange)
+            }) {
+                Text("Выбрать в ручную")
+            }
+        }
+
+        if (!state.autoChange) {
+            Chips {
+                state.services.forEach { service ->
+                    ChipsBox(
+                        state.selectedService == service,
+                        { viewModel.onSelectService(service) },
+                        service.name
+                    )
+                }
             }
         }
 
         if (state.selectedService!=null){
-            Text("Услуга: ${state.selectedService.name}")
+            Text("Выбранная услуга: ${state.selectedService.name}")
         }
 
         Button(
@@ -91,15 +130,38 @@ fun MainScreen(viewModel: BookingViewModel) {
         }
 
         if(state.selectedDoctor != null) {
-            OutlinedTextField(
-                value = state.date,
-                onValueChange = { newDate ->
-                    viewModel.onDateChanged(newDate)
-                },
-                label = { Text("Дата") },
-                placeholder = { Text("ГГГГ-ММ-ДД") },
+            if (showDatePicker) {
+                val datePickerState = rememberDatePickerState(
+                    initialSelectedDateMillis = dateToMillis(state.date)
+                )
+                DatePickerDialog(
+                    onDismissRequest = { showDatePicker = false },
+                    confirmButton = {
+                        TextButton(onClick = {
+                            datePickerState.selectedDateMillis?.let { millis ->
+                                viewModel.onDateChanged(millisToDate(millis))
+                            }
+                            showDatePicker = false
+                        }) {
+                            Text("Выбрать")
+                        }
+                    },
+                    dismissButton = {
+                        TextButton(onClick = { showDatePicker = false }) {
+                            Text("Отмена")
+                        }
+                    }
+                ) {
+                    DatePicker(state = datePickerState)
+                }
+            }
+
+            Button(
+                onClick = { showDatePicker = true },
                 modifier = Modifier.fillMaxWidth()
-            )
+            ) {
+                Text(if (state.date.isBlank()) "Выбрать дату" else state.date)
+            }
             Chips {
 
                 state.slots.forEach { slot ->
@@ -119,6 +181,16 @@ fun MainScreen(viewModel: BookingViewModel) {
         if (state.isLoading) Text("Загрузка")
         if (state.message.isNotBlank()) Text(state.message)
     }
+}
+
+private fun dateToMillis(date: String): Long? {
+    return runCatching {
+        LocalDate.parse(date).atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli()
+    }.getOrNull()
+}
+
+private fun millisToDate(millis: Long): String {
+    return Instant.ofEpochMilli(millis).atZone(ZoneOffset.UTC).toLocalDate().toString()
 }
 
 @Composable

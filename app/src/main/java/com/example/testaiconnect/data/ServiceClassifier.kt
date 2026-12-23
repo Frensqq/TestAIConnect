@@ -1,11 +1,12 @@
 package com.example.testaiconnect.data
 
 import android.content.Context
+import com.example.testaiconnect.Domain.ServiceClassification
 import org.tensorflow.lite.Interpreter
 import java.nio.ByteBuffer
 import java.nio.ByteOrder
 
-class ServiceClassifier(context: Context) : AutoCloseable {
+class ServiceClassifier(context: Context) : ServiceClassification {
 
     private val interpreter: Interpreter
     private val labels: List<String>
@@ -31,11 +32,12 @@ class ServiceClassifier(context: Context) : AutoCloseable {
             .readLines()
     }
 
-    fun classify(text: String): Pair<String, Float>? {
+    override fun classify(text: String): Pair<String, Float>? {
         if (text.isBlank()) return null
 
         val input = preprocessor.process(text)
-        val output = Array(1) { FloatArray(5) }
+        val outputSize = interpreter.getOutputTensor(0).shape().last()
+        val output = Array(1) { FloatArray(outputSize) }
 
         interpreter.run(input, output)
 

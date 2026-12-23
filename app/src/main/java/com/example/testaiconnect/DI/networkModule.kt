@@ -1,7 +1,8 @@
-package com.example.testaiconnect.DI
+ package com.example.testaiconnect.DI
 
 import com.example.netlib.di.HvostNetLib
 import com.example.testaiconnect.Domain.BookingUseCase
+import com.example.testaiconnect.data.ServiceClassifier
 import com.example.testaiconnect.presentation.viewmodels.BookingViewModel
 import org.koin.android.ext.koin.androidContext
 import org.koin.androidx.viewmodel.dsl.viewModel
@@ -14,6 +15,9 @@ val networkModule = module {
             baseUrl = "http://www.frens-project.tech:8090/api/"
         )
     }
-    factory { BookingUseCase(get(), androidContext()) }
+    factory {
+        val context = androidContext()
+        BookingUseCase(get()) { ServiceClassifier(context) }
+    }
     viewModel { BookingViewModel(get()) }
 }

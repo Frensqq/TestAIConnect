@@ -1,17 +1,15 @@
 package com.example.testaiconnect.Domain
 
-import android.content.Context
 import com.example.netlib.di.HvostNetLib
 import com.example.netlib.domain.models.AuthRequest
 import com.example.netlib.domain.models.UpdateAppointment
-import com.example.testaiconnect.data.ServiceClassifier
 
 class BookingUseCase(
     private val library: HvostNetLib,
-    context: Context
+    classifierFactory: () -> ServiceClassification
 ) {
-    private val appContext = context.applicationContext
-    private var classifier: ServiceClassifier? = null
+    private val classifierDelegate = lazy(classifierFactory)
+    private val classifier by classifierDelegate
 
     suspend fun login() = library.authRepository.auth(
         AuthRequest(identity = "demo@hvost.local", password = "Demo2027!")
@@ -33,13 +31,9 @@ class BookingUseCase(
             )
         )
 
-    fun classify(text: String): Pair<String, Float>? {
-        val model = classifier ?: ServiceClassifier(appContext).also { classifier = it }
-        return model.classify(text)
-    }
+    fun classify(text: String): Pair<String, Float>? = classifier.classify(text)
 
     fun close() {
-        classifier?.close()
-        classifier = null
+        if (classifierDelegate.isInitialized()) classifier.close()
     }
 }
