@@ -1,8 +1,6 @@
 package com.example.testaiconnect.presentation.viewmodels
 
-import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.setValue
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import kotlinx.coroutines.CancellationException
@@ -22,8 +20,8 @@ import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 
 class BookingViewModel(private val useCase: BookingUseCase) : ViewModel() {
-    private var _state by mutableStateOf(BookingState())
-    val state: BookingState get() = _state
+    private val _state = mutableStateOf(BookingState())
+    val state: BookingState get() = _state.value
     private var classifyJob: Job? = null
     private val classifyMutex = Mutex()
     private val serviceNames = mapOf(
@@ -34,8 +32,8 @@ class BookingViewModel(private val useCase: BookingUseCase) : ViewModel() {
         "dental" to "Стоматология"
     )
 
-    private fun updateState(update: BookingState.() -> BookingState) {
-        _state = _state.update()
+    fun updateState(newState: BookingState) {
+        _state.value = newState
     }
 
     init {
@@ -43,7 +41,7 @@ class BookingViewModel(private val useCase: BookingUseCase) : ViewModel() {
     }
 
     fun onTextChanged(text: String) {
-        updateState { copy(text = text, suggestedService = null, suggestedServiceName = null, probability = 0f, message = "") }
+        updateState(state.copy(text = text, suggestedService = null, suggestedServiceName = null, probability = 0f, message = ""))
         classifyJob?.cancel()
         if (text.isNotBlank()) {
             classifyJob = viewModelScope.launch {
@@ -59,56 +57,57 @@ class BookingViewModel(private val useCase: BookingUseCase) : ViewModel() {
             val result = withContext(Dispatchers.Default) {
                 classifyMutex.withLock { useCase.classify(text) }
             }
-            if (_state.text != text) return
-            val service = result?.let { pair -> _state.services.firstOrNull { it.code == pair.first } }
-            updateState { if (result != null && service != null) {
-                copy(suggestedService = service, suggestedServiceName = service.name, probability = result.second, message = "")
+            if (state.text != text) return
+            val service = result?.let { pair -> state.services.firstOrNull { it.code == pair.first } }
+            val newState = if (result != null && service != null) {
+                state.copy(suggestedService = service, suggestedServiceName = service.name, probability = result.second, message = "")
             } else if (result != null) {
-                copy(
+                state.copy(
                     suggestedService = null,
                     suggestedServiceName = serviceNames[result.first] ?: result.first,
                     probability = result.second,
                     message = ""
                 )
             } else {
-                copy(suggestedService = null, suggestedServiceName = null, message = "Подсказка не найдена.")
-            } }
+                state.copy(suggestedService = null, suggestedServiceName = null, message = "Подсказка не найдена.")
+            }
+            updateState(newState)
         } catch (e: CancellationException) {
             throw e
         } catch (_: Exception) {
-            updateState { copy(suggestedService = null, suggestedServiceName = null, message = "Модель недоступна.") }
+            updateState(state.copy(suggestedService = null, suggestedServiceName = null, message = "Модель недоступна."))
         }
     }
 
     fun onSelectService(service: Service) {
-        updateState { copy(
+        updateState(state.copy(
             selectedService = service,
             doctors = emptyList(),
             selectedDoctor = null,
             slots = emptyList(),
-            selectedSlot = null
-        ) }
+            selectedSlot = null,
+            isLoading = true,
+            message = ""
+        ))
+        loadDoctors(service.id)
     }
 
-    fun onChangeAutoState(state: Boolean){
-        updateState { copy(
-            autoChange = state
-        )
-        }
+    fun onChangeAutoState(autoChange: Boolean) {
+        updateState(state.copy(
+            autoChange = autoChange
+        ))
     }
 
 
     fun onSelectPet(pet: Pet) {
-        updateState { copy(selectedPet = pet) }
+        updateState(state.copy(selectedPet = pet))
     }
 
-    fun onNext() = viewModelScope.launch {
-        val serviceId = _state.selectedService?.id ?: return@launch
-        if (_state.selectedPet == null) return@launch
-        updateState { copy(isLoading = true, message = "") }
+    private fun loadDoctors(serviceId: String) = viewModelScope.launch {
+
         val result = useCase.getDoctors(serviceId)
-        updateState { if (result is NetworkResult.Success) {
-            copy(
+        val newState = if (result is NetworkResult.Success) {
+            state.copy(
                 doctors = result.data.items,
                 selectedDoctor = null,
                 slots = emptyList(),
@@ -117,58 +116,60 @@ class BookingViewModel(private val useCase: BookingUseCase) : ViewModel() {
                 message = if (result.data.items.isEmpty()) "Врачи не найдены." else ""
             )
         } else {
-            copy(isLoading = false, message = errorMessage(result))
-        } }
+            state.copy(isLoading = false, message = errorMessage(result))
+        }
+        updateState(newState)
     }
 
     fun onSelectDoctor(doctor: Doctor) {
-        updateState { copy(selectedDoctor = doctor, slots = emptyList(), selectedSlot = null) }
+        updateState(state.copy(selectedDoctor = doctor, slots = emptyList(), selectedSlot = null))
     }
 
     fun onDateChanged(date: String) {
-        updateState { copy(date = date, slots = emptyList(), selectedSlot = null) }
+        updateState(state.copy(date = date, slots = emptyList(), selectedSlot = null))
     }
 
     fun onLoadSlots() = viewModelScope.launch {
-        val doctorId = _state.selectedDoctor?.id ?: return@launch
-        updateState { copy(isLoading = true, message = "") }
-        val result = useCase.getSlots(doctorId, _state.date)
-        updateState { if (result is NetworkResult.Success) {
+        updateState(state.copy(isLoading = true, message = ""))
+        val result = useCase.getSlots(state.selectedDoctor?.id ?:"", state.date)
+        val newState = if (result is NetworkResult.Success) {
             val slots = result.data.slots.filter { it.free }
-            copy(
+            state.copy(
                 slots = slots,
                 selectedSlot = null,
                 isLoading = false,
                 message = if (slots.isEmpty()) "Свободного времени нет." else ""
             )
         } else {
-            copy(isLoading = false, message = errorMessage(result))
-        } }
+            state.copy(isLoading = false, message = errorMessage(result))
+        }
+        updateState(newState)
     }
 
     fun onSelectSlot(slot: Slot) {
-        updateState { copy(selectedSlot = slot) }
+        updateState(state.copy(selectedSlot = slot))
     }
 
     fun onBook() = viewModelScope.launch {
-        val petId = _state.selectedPet?.id ?: return@launch
-        val doctorId = _state.selectedDoctor?.id ?: return@launch
-        val serviceId = _state.selectedService?.id ?: return@launch
-        val start = _state.selectedSlot?.start ?: return@launch
-        updateState { copy(isLoading = true, message = "") }
+        val petId = state.selectedPet?.id ?: return@launch
+        val doctorId = state.selectedDoctor?.id ?: return@launch
+        val serviceId = state.selectedService?.id ?: return@launch
+        val start = state.selectedSlot?.start ?: return@launch
+        updateState(state.copy(isLoading = true, message = ""))
         val result = useCase.book(petId, doctorId, serviceId, start)
-        updateState { if (result is NetworkResult.Success) {
-            copy(isLoading = false, message = "Запись создана.")
+        val newState = if (result is NetworkResult.Success) {
+            state.copy(isLoading = false, message = "Запись создана.")
         } else {
-            copy(isLoading = false, message = errorMessage(result))
-        } }
+            state.copy(isLoading = false, message = errorMessage(result))
+        }
+        updateState(newState)
     }
 
     private fun loadData() = viewModelScope.launch {
-        updateState { copy(isLoading = true) }
+        updateState(state.copy(isLoading = true))
         val login = useCase.login()
         if (login !is NetworkResult.Success) {
-            updateState { copy(isLoading = false, message = errorMessage(login)) }
+            updateState(state.copy(isLoading = false, message = errorMessage(login)))
             return@launch
         }
 
@@ -179,7 +180,7 @@ class BookingViewModel(private val useCase: BookingUseCase) : ViewModel() {
         val error = if (servicesResult !is NetworkResult.Success) errorMessage(servicesResult)
         else if (petsResult !is NetworkResult.Success) errorMessage(petsResult) else ""
 
-        updateState { copy(services = services, pets = pets, isLoading = false, message = error) }
+        updateState(state.copy(services = services, pets = pets, isLoading = false, message = error))
     }
 
     private fun errorMessage(result: NetworkResult<*>): String = when (result) {

@@ -1,8 +1,12 @@
 package com.example.testaiconnect.presentation.screen
 
-import java.time.Instant
-import java.time.LocalDate
-import java.time.ZoneOffset
+import android.app.DatePickerDialog
+import android.content.Context
+import android.content.res.Resources
+import java.text.SimpleDateFormat
+import java.util.Calendar
+import java.util.Locale
+import androidx.compose.ui.Alignment
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -12,21 +16,15 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Button
-import androidx.compose.material3.DatePicker
-import androidx.compose.material3.DatePickerDialog
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
-import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
-import androidx.compose.material3.rememberDatePickerState
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -34,13 +32,15 @@ import com.example.testaiconnect.presentation.UI.Dimensions
 import com.example.testaiconnect.presentation.viewmodels.BookingViewModel
 
 @Composable
-@OptIn(ExperimentalMaterial3Api::class)
 fun MainScreen(viewModel: BookingViewModel) {
     val state = viewModel.state
-    var showDatePicker by remember { mutableStateOf(false) }
+    val context = LocalContext.current
+    val calendar = remember { Calendar.getInstance() }
+
+
 
     LaunchedEffect(state.date, state.selectedDoctor) {
-        if (state.selectedDoctor != null && state.date.length == 10) {
+        if (state.selectedDoctor != null && state.date.isNotBlank()) {
             viewModel.onLoadSlots()
         }
     }
@@ -114,12 +114,6 @@ fun MainScreen(viewModel: BookingViewModel) {
             Text("Выбранная услуга: ${state.selectedService.name}")
         }
 
-        Button(
-            onClick = { viewModel.onNext() },
-            enabled = !state.isLoading && state.selectedPet != null && state.selectedService != null && state.selectedDoctor == null,
-            modifier = Modifier.fillMaxWidth()
-        ) { Text("Далее") }
-
         if (state.doctors.isNotEmpty()) {
             Text("Выберите врача")
             Chips {
@@ -130,37 +124,34 @@ fun MainScreen(viewModel: BookingViewModel) {
         }
 
         if(state.selectedDoctor != null) {
-            if (showDatePicker) {
-                val datePickerState = rememberDatePickerState(
-                    initialSelectedDateMillis = dateToMillis(state.date)
-                )
-                DatePickerDialog(
-                    onDismissRequest = { showDatePicker = false },
-                    confirmButton = {
-                        TextButton(onClick = {
-                            datePickerState.selectedDateMillis?.let { millis ->
-                                viewModel.onDateChanged(millisToDate(millis))
-                            }
-                            showDatePicker = false
-                        }) {
-                            Text("Выбрать")
-                        }
-                    },
-                    dismissButton = {
-                        TextButton(onClick = { showDatePicker = false }) {
-                            Text("Отмена")
-                        }
-                    }
-                ) {
-                    DatePicker(state = datePickerState)
-                }
-            }
+            Text("Дата")
+            Row(
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(Dimensions.Padding.min),
+                modifier = Modifier.background(MaterialTheme.colorScheme.primary)
+                    .padding(Dimensions.Padding.min)
+                    .clickable {
 
-            Button(
-                onClick = { showDatePicker = true },
-                modifier = Modifier.fillMaxWidth()
+                    DatePickerDialog(
+                        context,
+                        { _, year, month, day ->
+                            val selected = Calendar.getInstance().apply {
+                                set(year, month, day)
+                            }
+                            val formatted = SimpleDateFormat(
+                                "yyyy-MM-dd",
+                                Locale.US
+                            ).format(selected.time).uppercase(Locale.US)
+
+                            viewModel.onDateChanged(formatted)
+                        },
+                        calendar.get(Calendar.YEAR),
+                        calendar.get(Calendar.MONTH),
+                        calendar.get(Calendar.DAY_OF_MONTH)
+                    ).show()
+                }
             ) {
-                Text(if (state.date.isBlank()) "Выбрать дату" else state.date)
+                Text(if (state.date.isBlank()) "Выберите дату" else state.date, color = Color.White)
             }
             Chips {
 
@@ -181,16 +172,6 @@ fun MainScreen(viewModel: BookingViewModel) {
         if (state.isLoading) Text("Загрузка")
         if (state.message.isNotBlank()) Text(state.message)
     }
-}
-
-private fun dateToMillis(date: String): Long? {
-    return runCatching {
-        LocalDate.parse(date).atStartOfDay(ZoneOffset.UTC).toInstant().toEpochMilli()
-    }.getOrNull()
-}
-
-private fun millisToDate(millis: Long): String {
-    return Instant.ofEpochMilli(millis).atZone(ZoneOffset.UTC).toLocalDate().toString()
 }
 
 @Composable
