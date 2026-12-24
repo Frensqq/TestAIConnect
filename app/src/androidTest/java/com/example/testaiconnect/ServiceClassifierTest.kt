@@ -27,55 +27,44 @@ class ServiceClassifierTest {
 
 
     @Test
-    fun nonCorrectTextReturnsNull() {
+    fun nonCorrectTextReturnNull() {
         assertNull(classifier.classify("Хочу записаться завтра"))
     }
 
 
     @Test
-    fun vaccinationTextReturnsVaccine() {
-        val result = classifier.classify("Щенку нужна первая прививка")
-
-        assertNotNull("Щенку нужна первая прививка", result)
-        assertEquals("vaccine", result?.first)
-        assertEquals(0.998f, result?.second ?: 0f, 0.001f)
+    fun vaccinationTextReturnVaccine() {
+        val probability = checkClassification("Щенку нужна первая прививка", "vaccine")
+        assertEquals(0.998f, probability, 0.001f)
     }
 
     @Test
-    fun groomingTextReturnsGrooming() {
-        val result = classifier.classify("Хочу подстричь когти собаке")
-
-        assertNotNull("Хочу подстричь когти собаке", result)
-        assertEquals("grooming", result?.first)
-        assertEquals(0.987f, result?.second ?: 0f, 0.001f)
+    fun groomingTextReturnGrooming() {
+        val probability = checkClassification("Хочу подстричь когти собаке", "grooming")
+        assertEquals(0.987f, probability, 0.001f)
     }
 
     @Test
-    fun bloodTestTextReturnsTests() {
-        val result = classifier.classify("Кошке нужно сдать анализ крови")
-
-        assertNotNull("Кошке нужно сдать анализ крови", result)
-        assertEquals("tests", result?.first)
-        assertEquals(1f, result?.second ?: 0f, 0.001f)
+    fun bloodTestTextReturnTests() {
+        val probability = checkClassification("Кошке нужно сдать анализ крови", "tests")
+        assertEquals(1f, probability, 0.001f)
     }
 
     @Test
-    fun toothPainTextReturnsDental() {
-        val result = classifier.classify("У кота зубной камень")
-
-        assertNotNull("У кота зубной камень", result)
-        assertEquals("dental", result?.first)
-        assertEquals(0.994f, result?.second ?: 0f, 0.001f)
+    fun toothPainTextReturnDental() {
+        val probability = checkClassification("У кота зубной камень", "dental")
+        assertEquals(0.994f, probability, 0.001f)
     }
 
     @Test
-    fun examinationTextReturnsExam() {
-        val result = classifier.classify("Запишите кота на плановый осмотр")
+    fun examinationTextReturnExam() {
+        val probability = checkClassification("Запишите кота на плановый осмотр", "exam")
+        assertEquals(0.999f, probability, 0.001f)
+    }
 
-        assertNotNull("Запишите кота на плановый осмотр", result)
-        assertEquals("exam", result?.first)
-        assertEquals(0.999f, result?.second ?: 0f, 0.001f)
-
-
+    private fun checkClassification(text: String, category: String): Float {
+        val result = classifier.classify(text)
+        assertEquals(category, result?.first)
+        return result?.second ?: 0f
     }
 }
